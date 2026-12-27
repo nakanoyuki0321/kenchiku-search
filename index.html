@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<title>建築サイト画像検索</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+:root{color-scheme:light;--ink:#111;--sub:#5f5f5f;--soft:#efefef;--accent:#111}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
+h1{font-size:18px;margin:0;line-height:1.3;white-space:nowrap}
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#fff;padding:12px 20px}
+form{display:flex;gap:8px;flex:1 1 420px}
+form input{flex:1;border-radius:24px;border:0;background:var(--soft);padding:11px 20px}
+input,textarea,button{font:inherit;color:inherit}
+textarea,dialog input{width:100%;border:1px solid #8a8a8a;border-radius:12px;padding:9px 12px;background:#fff}
+button,.btn{cursor:pointer;min-height:44px;border:0;border-radius:24px;padding:9px 18px;background:var(--soft);white-space:nowrap;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;display:inline-block}
+button:hover,.btn:hover{background:#dedede}
+button.main,.btn.main,.chips button[aria-pressed=true]{background:var(--accent);color:#fff}
+:focus-visible{outline:3px solid #2b7de9;outline-offset:1px}
+.tools{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px}
+#cp{color:var(--ink)}
+.filters{padding:0 20px 8px}
+.row{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.row>b{flex:0 0 5.5em;font-size:13px;color:var(--sub)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:3px}
+.chips button{flex:none;min-height:38px;padding:4px 14px;font-size:14px;border-radius:12px}
+main{padding:4px 16px 40px}
+#msg{color:var(--sub);max-width:46em;margin:8px 4px}
+#msg:empty{display:none}
+iframe{display:block;width:100%;height:400px;border:0}
+iframe[hidden],#up[hidden]{display:none}
+#up{position:fixed;right:18px;bottom:18px;box-shadow:0 2px 10px #0003;background:#fff}
+dialog{width:min(720px,94vw);max-height:90vh;border:0;border-radius:24px;padding:22px}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:20px;margin:0 0 12px}
+#view{width:max-content;max-width:94vw;max-height:94vh;padding:16px}
+#view img{display:block;max-width:100%;max-height:calc(94vh - 150px);margin:0 auto 12px;border-radius:16px}
+#vt{margin:0 0 10px;font-size:15px;max-width:60em}
+fieldset{border:1px solid #d5d5d5;border-radius:16px;margin:0 0 14px;padding:12px}
+label{display:block;font-size:14px;margin-bottom:10px}
+small{color:var(--sub);font-size:13px}
+.act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media(max-width:700px){.bar{position:static;padding:10px 12px}.bar h1{display:none}form{flex-basis:100%}.filters{padding:0 12px 6px}.row>b{display:none}main{padding:4px 8px 40px}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>建築サイト画像検索 <small>第5版</small></h1>
+  <form id="f">
+    <input id="q" type="search" aria-label="検索語" placeholder="検索">
+    <button class="main">検索</button>
+  </form>
+  <div class="tools"><button id="g" type="button">Google画像検索で開く</button><a id="cp" target="_blank" rel="noopener">Googleで検索サイトを管理</a><button id="set" type="button">設定</button></div>
+</div>
+<div class="filters">
+  <div class="row" id="gr"><b>グループ</b><div class="chips" id="groups"></div></div>
+  <div class="row"><b>サイト</b><div class="chips" id="sites"></div></div>
+  <div class="row"><b>建築家</b><div class="chips" id="people"></div></div>
+  <div class="row"><b>キーワード</b><div class="chips" id="words"></div></div>
+</div>
+<main><p id="msg" role="status"></p><div id="out"></div></main>
+<button id="up" type="button" hidden>上へ戻る</button>
+
+<dialog id="view" aria-label="拡大表示">
+  <img id="vi" alt="">
+  <p id="vt"></p>
+  <div class="act"><a id="vl" class="btn main" target="_blank" rel="noopener">元のページを開く</a><button id="vp" type="button">前へ</button><button id="vn" type="button">次へ</button><button id="vc" type="button">閉じる</button></div>
+</dialog>
+
+<dialog id="dlg">
+  <h2>設定</h2>
+  <div id="eds"></div>
+  <p><button id="add" type="button">グループを追加</button></p>
+  <label>建築家(1行に1人)<textarea id="pe" rows="4"></textarea></label>
+  <div class="act"><button id="save" type="button" class="main">保存</button><button id="cancel" type="button">キャンセル</button></div>
+</dialog>
+
+<script>
+// ===== 初期設定。検索エンジンIDは画面の「設定」からも入力できます =====
+const DEFAULTS = {
+  groups: [
+    { name: 'メイン', cx: '4477dfcda04d64069', sites: [
+      ['ArchDaily', 'archdaily.com', 'https://www.archdaily.com/projects'],
+      ['Archello', 'archello.com', 'https://archello.com/projects'],
+      ['Renzo Piano 公式', 'rpbw.com', 'https://www.rpbw.com/journal'],
+      ['Foster + Partners 公式', 'fosterandpartners.com', 'https://www.fosterandpartners.com/news'],
+    ] },
+  ],
+  people: ['Renzo Piano', 'Foster + Partners'],
+};
+// 登録サイトは英語が中心なので、日本語ボタンで英語の検索語を入れます
+const WORDS = [['外観','exterior'],['内観','interior'],['ファサード','facade'],['階段','staircase'],['アトリウム','atrium'],['屋根','roof'],
+  ['トップライト','skylight'],['ルーバー','louver'],['木造','timber'],['コンクリート','concrete'],['れんが','brick'],['ガラス','glass'],
+  ['ランドスケープ','landscape'],['夜景','night'],['平面図','floor plan'],['断面図','section drawing'],['詳細図','detail drawing'],['模型','model']];
+const MAX_SITES = 50;   // Googleの検索エンジン1つあたりの上限
+const MAX_OR = 12;      // Google画像検索で一度に絞るサイト数の目安
+
+const $ = id => document.getElementById(id);
+const KEY = 'kenchiku-search';
+const read = (store, key) => { try { return JSON.parse(store.getItem(key)); } catch { return null; } };
+const write = (store, key, v) => { try { store.setItem(key, JSON.stringify(v)); return true; } catch { return false; } };
+
+let conf = read(localStorage, KEY) || DEFAULTS;
+if (!conf.groups[0].cx) conf.groups[0].cx = DEFAULTS.groups[0].cx;
+// 以前の版で保存した設定には新着ページのURLがないので補う
+for (const g of conf.groups) for (const x of g.sites) {
+  const d = DEFAULTS.groups[0].sites.find(y => y[1] === x[1]);
+  if (!x[2] && d) x[2] = d[2];
+}
+let gi = 0;
+let site = '';
+const group = () => conf.groups[gi];
+
+function chip(box, text, on, click) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', on); b.onclick = click;
+  box.append(b);
+}
+const has = w => (' ' + $('q').value.toLowerCase() + ' ').includes(' ' + w.toLowerCase() + ' ');
+function toggle(w) {
+  const v = ' ' + $('q').value.trim() + ' ', i = v.toLowerCase().indexOf(' ' + w.toLowerCase() + ' ');
+  $('q').value = (i < 0 ? v + w : v.slice(0, i) + ' ' + v.slice(i + w.length + 2)).replace(/\s+/g, ' ').trim();
+  draw();
+}
+function draw() {
+  for (const id of ['groups', 'sites', 'people', 'words']) $(id).replaceChildren();
+  // 選択中のグループの検索エンジンの管理画面へ(ID未設定なら一覧へ)
+  $('cp').href = 'https://programmablesearchengine.google.com/controlpanel/' + (group().cx ? 'overview?cx=' + encodeURIComponent(group().cx) : 'all');
+  $('gr').hidden = conf.groups.length < 2;
+  $('gr').style.display = conf.groups.length < 2 ? 'none' : '';
+  conf.groups.forEach((g, i) => chip($('groups'), g.name, i === gi, () => {
+    if (i !== gi) switchTo(i);
+  }));
+  for (const [n, d] of [['すべて', ''], ...group().sites])
+    chip($('sites'), n, d === site, () => { site = d; draw(); if (shown) search(); });
+  for (const p of conf.people) chip($('people'), p, has(p), () => toggle(p));
+  for (const [ja, en] of WORDS) chip($('words'), ja, has(en), () => toggle(en));
+}
+let ready = false, waiting = false, shown = false, frame = null, timer = 0;
+function switchTo(i) {
+  gi = i; site = ''; draw(); load();
+  if (group().cx && $('q').value.trim()) search();
+}
+function search() {
+  const q = $('q').value.trim();
+  if (!group().cx) { openGoogle(); return; }
+  if (!ready) { waiting = true; return; }
+  $('msg').textContent = '';
+  shown = true; frame.hidden = false;
+  // 言葉がなければ「新着」。サイトごとに日付順で出す
+  frame.contentWindow.postMessage({ q, site, latest: q ? null : group().sites.filter(x => !site || x[1] === site) }, '*');
+}
+// 下端に近づいたら続きを頼む
+// 検索回数が多いとGoogleがロボット確認を求めるため、本当に近づいたときだけにする
+function more() {
+  if (shown && innerHeight + scrollY > document.documentElement.scrollHeight - 500) frame.contentWindow.postMessage('more', '*');
+}
+addEventListener('scroll', () => { $('up').hidden = scrollY < 900; more(); }, { passive: true });
+addEventListener('resize', more);
+$('up').onclick = () => scrollTo({ top: 0 });
+function openGoogle() {
+  const q = $('q').value.trim();
+  if (!q) { $('q').focus(); return; }
+  const all = site ? [site] : group().sites.map(s => s[1]), use = all.slice(0, MAX_OR);
+  $('msg').textContent = all.length > use.length ? `Google画像検索では先頭の${use.length}サイトだけに絞りました。ほかのサイトは「サイト」のボタンで選んでください。` : '';
+  const lim = use.length ? ' (' + use.map(d => 'site:' + d).join(' OR ') + ')' : '';
+  window.open('https://www.google.com/search?udm=2&q=' + encodeURIComponent(q + lim), '_blank', 'noopener');
+}
+function load() {
+  clearTimeout(timer); $('out').replaceChildren(); $('msg').textContent = '';
+  frame = null; ready = waiting = shown = false;
+  if (!group().cx) {
+    $('msg').textContent = '検索エンジンIDが未設定です。今は「検索」を押すと、登録サイトに絞ったGoogle画像検索が別タブで開きます。IDを「設定」に入れると、このページの中に結果が出ます。';
+    return;
+  }
+  // Googleの部品はfile://で直接開いたページでは動かないため、枠(iframe)の中で動かす。
+  // <base>は、部品が「//」で始まるアドレスをhttpsとして読めるようにするためのもの。
+  frame = document.createElement('iframe');
+  frame.title = '検索結果'; frame.hidden = true;
+  // Web上に置いたときは同じページを?frame=IDで開く。こうするとGoogleのロボット確認欄も正しく動く
+  if (/^https?:$/.test(location.protocol)) frame.src = location.pathname + '?frame=' + encodeURIComponent(group().cx);
+  else frame.srcdoc = '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><base href="https://cse.google.com/">' +
+    '<style>' + FRAME_CSS + '</style></head><body><script>(' + inFrame + ')(' +
+    JSON.stringify(group().cx).replace(/</g, '\\u003c') + ')<\/script></body></html>';
+  $('out').append(frame);
+  timer = setTimeout(fail, 15000);
+}
+function fail() {
+  if (!ready) $('msg').textContent = 'Googleの検索部品を読み込めませんでした。IDとネット接続、広告ブロックの設定を確認してください。「Google画像検索で開く」はこのまま使えます。';
+}
+let items = [], vi = 0;
+function view(i) {
+  if (!items[i]) return;
+  vi = i; const x = items[i], img = $('vi');
+  img.onerror = () => { img.onerror = null; img.src = x.thumb; };   // 元画像が読めないときは縮小画像
+  img.src = x.src; img.alt = x.title;
+  $('vt').textContent = x.title + ' / ' + x.host; $('vl').href = x.page;
+  $('vp').disabled = !i; $('vn').disabled = i === items.length - 1;
+  if (!$('view').open) $('view').showModal();
+}
+$('vp').onclick = () => view(vi - 1); $('vn').onclick = () => view(vi + 1); $('vc').onclick = () => $('view').close();
+$('view').onclick = e => { if (e.target === $('view')) $('view').close(); };
+$('view').onkeydown = e => { if (e.key === 'ArrowLeft') view(vi - 1); if (e.key === 'ArrowRight') view(vi + 1); };
+addEventListener('message', e => {
+  if (!frame || e.source !== frame.contentWindow) return;
+  if (e.data === 'ready') { clearTimeout(timer); ready = true; $('msg').textContent = ''; if (waiting) { waiting = false; search(); } }
+  if (e.data.height) { frame.style.height = Math.max(200, e.data.height) + 'px'; if (document.documentElement.scrollHeight <= innerHeight) more(); }
+  if (e.data === 'shown') { $('msg').textContent = ''; more(); }
+  if (e.data.items) { items = e.data.items; view(e.data.index); }
+  if (e.data.site) { site = e.data.site; draw(); search(); scrollTo({ top: 0 }); }
+  if (e.data === 'fail') fail();
+  if (e.data === 'captcha') {
+    const a = document.createElement('a');
+    a.href = 'https://cse.google.com/cse?cx=' + encodeURIComponent(group().cx) + '#gsc.tab=1&gsc.q=' + encodeURIComponent($('q').value.trim());
+    a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Googleの検索ページを開く';
+    $('msg').replaceChildren('短い時間に検索が重なったため、Googleがロボットでないかの確認を求めています。下に確認欄が正しく出ていれば、そこで確認すると続けられます。「サイト所有者のエラー」と出る場合は、数分待ってから検索し直すか、', a, ' から検索してください。');
+    scrollTo({ top: 0 });
+  }
+  if (e.data === 'empty') $('msg').textContent = 'Googleから結果が返ってきません。少し待ってもう一度検索するか、「Google画像検索で開く」を使ってください。続く場合は広告ブロックや追跡防止の設定を確認してください。';
+});
+const FRAME_CSS = `*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;color:#161616;overflow:hidden}
+section{margin-bottom:28px}
+h2{font-size:20px;margin:0}
+.grid{display:flex;gap:16px;align-items:flex-start}
+.col{flex:1 1 0;min-width:0}
+.pin{display:block;margin-bottom:18px;color:inherit;text-decoration:none;cursor:zoom-in}
+.pic{position:relative;display:block;border-radius:16px;overflow:hidden;background:#e9e9e9}
+.pic::after{content:"";position:absolute;inset:0;background:#0000;transition:background .15s}
+.pin:hover .pic::after,.pin:focus-visible .pic::after{background:#0003}
+.pin img{display:block;width:100%;height:100%;object-fit:cover}
+.pin img.full{position:absolute;inset:0;opacity:0;transition:opacity .25s}
+.pin img.full.on{opacity:1}
+.pin b,.pin small{display:block;padding:0 6px;overflow:hidden;text-overflow:ellipsis}
+.pin b{margin-top:6px;font-size:13px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pin small{font-size:12px;color:#5f5f5f;white-space:nowrap}
+.pin:focus-visible{outline:3px solid #2b7de9;border-radius:16px}
+.head{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin:0 4px 10px}
+.head a{color:#111;font-weight:600}
+.head p{margin:0;color:#5f5f5f;font-size:13px}
+.next{font:inherit;font-weight:600;display:block;margin:10px auto;padding:10px 18px;border:0;border-radius:24px;background:#efefef;cursor:pointer}
+.end{color:#5c5c5c}
+.gsc-cursor-box{height:0;overflow:hidden;margin:0!important}
+.gsc-control-cse{padding:0!important}
+@media(max-width:600px){.grid{gap:8px}.pin{margin-bottom:12px}}`;
+// 枠の中で動く処理。外側の変数は使えない
+function inFrame(cx) {
+  let n = 0, timer = 0, busy = false, last = '', cur = null, queue = [], lists = [], cols = 0;
+  const tell = m => parent.postMessage(m, '*');
+  // 部品は検索のたびにURLを書き換えるが、枠の中ではエラーになり検索が止まるため無効にする
+  history.replaceState = history.pushState = () => {};
+  // 続きを読み込むたびに、部品が画面を先頭へ戻すのを防ぐ
+  Element.prototype.scrollIntoView = window.scrollTo = () => {};
+  new ResizeObserver(() => tell({ height: Math.ceil(document.body.getBoundingClientRect().height) })).observe(document.body);
+
+  const make = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
+  function wait() {
+    busy = true; clearInterval(timer);
+    let t = 0;
+    timer = setInterval(() => {
+      // 確認を求められたら止まる(busyのままなので、続きは読まない)。確認が済めば部品が検索をやり直し、show()に進む
+      if (document.getElementById('recaptcha-wrapper')) { clearInterval(timer); tell('captcha'); }
+      else if (++t > 16) { clearInterval(timer); tell('empty'); }
+    }, 500);
+  }
+  // 1つの検索結果のまとまりを作って検索する
+  function open({ q, site, title, news, paged }) {
+    const box = make('section'), div = make('div'), grid = make('div', 'grid'), name = 'r' + ++n;
+    if (title) {
+      const head = make('div', 'head');
+      head.append(make('h2', '', title));
+      if (/^https?:/.test(news)) { const a = make('a', '', 'サイトの新着ページを開く'); a.href = news; a.target = '_blank'; a.rel = 'noopener'; head.append(a); }
+      head.append(make('p', '', '写真はGoogleが判定した日付順で、実際の追加順とは異なります。'));
+      box.append(head);
+    }
+    box.append(div, grid); document.body.append(box);
+    cur = { name, box, div, grid, site, paged, page: 1, seen: new Set(), done: !paged, list: [] };
+    lists.push(cur);
+    const attributes = { enableImageSearch: true, defaultToImageSearch: true, disableWebSearch: true, overlayResults: false, linkTarget: '_blank' };
+    if (site) { attributes.image_as_sitesearch = site; attributes.as_sitesearch = site; }
+    if (title) attributes.image_sort_by = 'date';
+    google.search.cse.element.render({ div, tag: 'searchresults-only', gname: name, attributes });
+    wait();
+    google.search.cse.element.getElement(name).execute(q);
+  }
+  const openLatest = ([title, site, news], paged) => open({ q: 'site:' + site, site, title, news, paged });
+  function finish(text) { cur.done = true; if (cur.paged) cur.box.append(make('p', 'end', text)); }
+  function more() {
+    if (busy || !cur) return;
+    if (!cur.done) {
+      const next = [...cur.div.querySelectorAll('.gsc-cursor-page')].find(x => +x.textContent === cur.page + 1);
+      if (next) { cur.page++; wait(); next.click(); } else finish('Googleが返す結果はここまでです。');
+    } else if (queue.length) openLatest(queue.shift(), false);
+  }
+  // Pinterestのような段組み。いちばん短い列に足していく
+  function colCount() { return Math.max(2, Math.floor((innerWidth + 16) / 252)); }
+  function place(sec, pin) {
+    while (sec.grid.children.length < cols) { const c = make('div', 'col'); c.size = 0; sec.grid.append(c); }
+    const col = [...sec.grid.children].reduce((a, b) => b.size < a.size - .01 ? b : a);
+    const a = make('a', 'pin'), pic = make('span', 'pic'), img = make('img');
+    a.href = pin.page; a.target = '_blank'; a.rel = 'noopener';
+    a.onclick = e => {   // 普通のクリックは拡大。Ctrlや中クリックは元ページを新しいタブで開く
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault(); tell({ items: sec.list, index: sec.list.indexOf(pin) });
+    };
+    pic.style.aspectRatio = pin.ratio; img.src = pin.thumb; img.alt = ''; img.loading = 'lazy';
+    pic.append(img);
+    // Googleの縮小画像は小さくぼやけるため、元サイトの画像を読めたら重ねる。読めないときは縮小画像のまま
+    if (pin.big) {
+      const full = make('img', 'full');
+      full.loading = 'lazy'; full.decoding = 'async'; full.alt = '';
+      full.onload = () => full.classList.add('on'); full.onerror = () => full.remove();
+      full.src = pin.src; pic.append(full);
+    }
+    a.append(pic, make('b', '', pin.title), make('small', '', pin.host)); col.append(a);
+    col.size += 1 / pin.ratio + .28;
+  }
+  addEventListener('resize', () => {
+    if (colCount() === cols) return;
+    cols = colCount();
+    for (const sec of lists) { sec.grid.replaceChildren(); for (const pin of sec.list) place(sec, pin); }
+  });
+  function show(name, results) {
+    if (!cur || name !== cur.name) return;
+    clearInterval(timer);
+    for (const x of results || []) {
+      const page = x.contextUrl || x.url, thumb = x.thumbnailImage || x.image;
+      if (!thumb || !/^https?:/.test(page) || cur.seen.has(x.image.url)) continue;
+      cur.seen.add(x.image.url);
+      const w = +x.image.width || +thumb.width || 4, h = +x.image.height || +thumb.height || 3;
+      const pin = { src: x.image.url, thumb: thumb.url, page, title: x.titleNoFormatting || (x.title || '').replace(/<[^>]*>/g, ''), host: x.visibleUrl || '',
+        big: /^https:/.test(x.image.url) && w > 260 && w * h < 4e7,   // 極端に大きい画像は重いので一覧では読まない
+        ratio: Math.min(3, Math.max(.4, w / h)) };
+      cur.list.push(pin); place(cur, pin);
+    }
+    if (!cur.seen.size) { cur.done = true; cur.box.append(make('p', 'end', '該当する画像がありません。')); }
+    else if (!cur.paged && !cur.box.querySelector('.next')) {
+      const site = cur.site, b = make('button', 'next', 'このサイトの写真をもっと見る');
+      b.onclick = () => tell({ site }); cur.box.append(b);
+    }
+    // ページ送りの部品はこの直後に描かれるので、少し待ってから続きを受け付ける
+    const sec = cur;
+    setTimeout(() => { if (cur === sec) { busy = false; tell('shown'); } }, 1500);
+  }
+  addEventListener('message', e => {
+    if (e.source !== parent) return;
+    if (e.data === 'more') { more(); return; }
+    const { q, site, latest } = e.data, key = JSON.stringify([q, site]);
+    if (key === last && cur && cur.list.length) return;   // 同じ検索が出ているときは検索し直さない
+    last = key; clearInterval(timer);
+    document.querySelectorAll('section').forEach(x => x.remove());
+    cur = null; queue = []; lists = []; cols = colCount();
+    if (!latest) open({ q, site, paged: true });
+    else if (latest.length === 1) openLatest(latest[0], true);
+    else { queue = latest.slice(); if (queue.length) openLatest(queue.shift(), false); }
+  });
+  window.__gcse = { parsetags: 'explicit', searchCallbacks: { image: {
+    ready(name, q, promos, results) { show(name, results); return true; },
+  } }, initializationCallback() {
+    document.readyState === 'complete' ? tell('ready') : addEventListener('load', () => tell('ready'));
+  } };
+  const s = document.createElement('script');
+  s.async = true; s.src = 'https://cse.google.com/cse.js?cx=' + encodeURIComponent(cx); s.onerror = () => tell('fail');
+  document.head.append(s);
+}
+
+// ----- 設定画面 -----
+function editor(g) {
+  const f = document.createElement('fieldset');
+  f.innerHTML = `<label>グループ名<input class="n"></label>
+<label>検索エンジンID<input class="c" autocomplete="off"><small>IDのほか、Googleが表示する埋め込みコードや公開URLをそのまま貼っても構いません。</small></label>
+<label>サイト(1行に「名前 | ドメイン | 新着ページのURL」。URLは省略可。最大${MAX_SITES})<textarea class="s" rows="6"></textarea><small>検索対象そのものはGoogleの管理画面で決まります。両方に同じサイトを登録してください。</small></label>
+<button type="button">このグループを削除</button>`;
+  f.querySelector('.n').value = g.name; f.querySelector('.c').value = g.cx;
+  f.querySelector('.s').value = g.sites.map(s => s.join(' | ')).join('\n');
+  f.querySelector('button').onclick = () => { if ($('eds').children.length > 1) f.remove(); };
+  $('eds').append(f);
+}
+const lines = t => t.split('\n').map(x => x.trim()).filter(Boolean);
+const cxOf = t => (t.match(/cx=([\w:-]+)/) || [0, t.trim()])[1];
+function siteOf(line) {
+  const p = line.split(/[|｜]/).map(x => x.trim());
+  const news = p.length > 2 && /^https?:\/\//.test(p[p.length - 1]) ? [p.pop()] : [], raw = p.pop();
+  const d = raw.replace(/^https?:\/\//i, '').replace(/^(\*\.|www\.)/i, '').replace(/[/?#*].*$/, '').toLowerCase();
+  return [p.join(' ').trim() || d, d, ...news];
+}
+$('set').onclick = () => {
+  $('eds').replaceChildren(); conf.groups.forEach(editor);
+  $('pe').value = conf.people.join('\n'); $('dlg').showModal();
+};
+$('add').onclick = () => editor({ name: 'グループ' + ($('eds').children.length + 1), cx: '', sites: [] });
+$('cancel').onclick = () => $('dlg').close();
+$('save').onclick = () => {
+  conf = { groups: [...$('eds').children].map(f => ({
+    name: f.querySelector('.n').value.trim() || '名称なし', cx: cxOf(f.querySelector('.c').value),
+    sites: lines(f.querySelector('.s').value).map(siteOf).filter(s => s[1].includes('.')).slice(0, MAX_SITES),
+  })), people: lines($('pe').value) };
+  const saved = write(localStorage, KEY, conf);
+  $('dlg').close(); switchTo(Math.min(gi, conf.groups.length - 1));
+  if (!saved) $('msg').textContent = 'このブラウザでは設定を保存できません。';
+};
+
+$('f').onsubmit = e => { e.preventDefault(); search(); };
+$('g').onclick = openGoogle;
+$('q').oninput = draw;
+const frameId = new URLSearchParams(location.search).get('frame');
+if (frameId && parent !== window) {
+  document.head.querySelector('style').textContent = FRAME_CSS;
+  document.body.replaceChildren();
+  inFrame(frameId);
+} else { draw(); load(); }
+</script>
+</body>
+</html>
