@@ -2,79 +2,150 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>建築サイト画像検索</title>
 <style>
+/* Appleのヒューマンインターフェイスガイドラインを参考にした配色・文字・素材。
+   文字は端末の標準書体(Apple製品ではSan Francisco)。Appleの書体やSF Symbolsは同梱していない */
 *{box-sizing:border-box;min-width:0}
-:root{color-scheme:light;--ink:#111;--sub:#5f5f5f;--soft:#efefef;--accent:#111}
-body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
-h1{font-size:18px;margin:0;line-height:1.3;white-space:nowrap}
-.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#fff;padding:12px 20px}
-form{display:flex;gap:8px;flex:1 1 420px}
-form input{flex:1;border-radius:24px;border:0;background:var(--soft);padding:11px 20px}
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#000);--group:light-dark(#f2f2f7,#1c1c1e);--cell:light-dark(#fff,#2c2c2e);
+  --label:light-dark(#000,#fff);--label2:light-dark(#3c3c43c7,#ebebf5b3);--sep:light-dark(#3c3c4336,#54545899);
+  --fill:light-dark(#7878801f,#7676803d);--fill2:light-dark(#78788038,#7676805c);
+  --blue:#1e6ef4;--link:light-dark(#0a5fdc,#5cb8ff);--red:light-dark(#d70015,#ff6961);
+  --glass:light-dark(#ffffffb8,#28282ab8);--edge:light-dark(#ffffffcc,#ffffff2e);--solid:light-dark(#fff,#1c1c1e);
+  --pad:max(16px,env(safe-area-inset-left))}
+body{margin:0;background:var(--bg);color:var(--label);font:17px/1.47 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 input,textarea,button{font:inherit;color:inherit}
-textarea,dialog input{width:100%;border:1px solid #8a8a8a;border-radius:12px;padding:9px 12px;background:#fff}
-button,.btn{cursor:pointer;min-height:44px;border:0;border-radius:24px;padding:9px 18px;background:var(--soft);white-space:nowrap;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;display:inline-block}
-button:hover,.btn:hover{background:#dedede}
-button.main,.btn.main,.chips button[aria-pressed=true]{background:var(--accent);color:#fff}
-:focus-visible{outline:3px solid #2b7de9;outline-offset:1px}
-.tools{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px}
-#cp{color:var(--ink)}
-.filters{padding:0 20px 8px}
-.row{display:flex;gap:10px;align-items:center;margin-bottom:6px}
-.row>b{flex:0 0 5.5em;font-size:13px;color:var(--sub)}
-.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:3px}
-.chips button{flex:none;min-height:38px;padding:4px 14px;font-size:14px;border-radius:12px}
-main{padding:4px 16px 40px}
-#msg{color:var(--sub);max-width:46em;margin:8px 4px}
+a{color:var(--link)}
+button,.btn{cursor:pointer;min-height:44px;border:0;border-radius:22px;padding:8px 18px;background:var(--fill);white-space:nowrap;font-weight:600;font-size:15px;color:var(--label);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,transform .15s}
+button:hover,.btn:hover{background:var(--fill2)}
+button:active,.btn:active{transform:scale(.96)}
+button:disabled{opacity:.35;cursor:default}
+button.main,.btn.main{background:var(--blue);color:#fff}
+button.main:hover,.btn.main:hover{background:#1a5fd6}
+.round{width:44px;padding:0;border-radius:50%}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+/* 操作の層だけをガラス調にし、写真の層には使わない */
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 0 0 1px var(--edge),0 0 0 .5px #0002,0 6px 24px #0000001f}
+.bar{position:sticky;top:max(10px,env(safe-area-inset-top));z-index:2;display:flex;gap:6px;width:min(760px,100% - 2*var(--pad));margin:10px auto 0;padding:6px;border-radius:28px}
+form{display:flex;gap:6px;flex:1}
+.field{position:relative;flex:1}
+.field svg{position:absolute;left:12px;top:11px;color:var(--label2);pointer-events:none}
+.field input{width:100%;height:44px;border:0;border-radius:22px;background:var(--fill);padding:0 14px 0 42px;-webkit-appearance:none;appearance:none}
+.field input::placeholder{color:var(--label2);opacity:1}
+#more{position:fixed;inset:calc(max(10px,env(safe-area-inset-top)) + 64px) max(var(--pad),calc(50vw - 380px)) auto auto;margin:0;border:0;border-radius:22px;padding:8px;color:var(--label);width:270px}
+#more button,#more a{display:flex;justify-content:flex-start;width:100%;background:none;border-radius:14px;font-weight:400;font-size:17px;padding:8px 12px}
+#more button:hover,#more a:hover{background:var(--fill)}
+.top{padding:22px var(--pad) 6px}
+h1{font-size:34px;line-height:1.2;font-weight:700;letter-spacing:-.01em;margin:0 0 14px}
+h1 small{font-size:13px;font-weight:400;letter-spacing:0;color:var(--label2);margin-left:4px;white-space:nowrap}
+.scroll{overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--pad));padding:3px var(--pad)}
+.scroll::-webkit-scrollbar{display:none}
+/* サイトは1つを選ぶのでセグメント、建築家とキーワードは重ねて選べるのでトークン */
+.seg{display:inline-flex;gap:2px;background:var(--fill);border-radius:22px;padding:3px;margin-bottom:8px}
+.seg button{background:none;min-height:38px;padding:4px 16px;font-weight:500;border-radius:19px}
+.seg button[aria-pressed=true]{background:light-dark(#fff,#636366);font-weight:600;box-shadow:0 1px 5px #0000002b}
+.row{display:flex;align-items:center;gap:8px;width:max-content;min-height:46px}
+.row b{font-size:13px;font-weight:600;color:var(--label2);width:5.6em}
+.chips{display:flex;gap:6px}
+.chips button{min-height:38px;padding:4px 14px;font-weight:500;border-radius:19px}
+.chips button[aria-pressed=true]{background:var(--label);color:var(--bg);font-weight:600}
+.chips button[aria-pressed=true]::before{content:"";width:5px;height:10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px);margin-right:3px}
+main{padding:8px var(--pad) calc(60px + env(safe-area-inset-bottom));min-height:50vh}
+#msg{color:var(--label2);font-size:15px;max-width:46em;margin:6px 0 14px}
 #msg:empty{display:none}
-iframe{display:block;width:100%;height:400px;border:0}
-iframe[hidden],#up[hidden]{display:none}
-#up{position:fixed;right:18px;bottom:18px;box-shadow:0 2px 10px #0003;background:#fff}
-dialog{width:min(720px,94vw);max-height:90vh;border:0;border-radius:24px;padding:22px}
-dialog::backdrop{background:#000a}
-dialog h2{font-size:20px;margin:0 0 12px}
-#view{width:max-content;max-width:94vw;max-height:94vh;padding:16px}
-#view img{display:block;max-width:100%;max-height:calc(94vh - 150px);margin:0 auto 12px;border-radius:16px}
-#vt{margin:0 0 10px;font-size:15px;max-width:60em}
-fieldset{border:1px solid #d5d5d5;border-radius:16px;margin:0 0 14px;padding:12px}
-label{display:block;font-size:14px;margin-bottom:10px}
-small{color:var(--sub);font-size:13px}
-.act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-@media(max-width:700px){.bar{position:static;padding:10px 12px}.bar h1{display:none}form{flex-basis:100%}.filters{padding:0 12px 6px}.row>b{display:none}main{padding:4px 8px 40px}}
+#hello{text-align:center;padding:9vh 16px;color:var(--label2);font-size:15px}
+#hello svg{width:56px;height:56px;stroke-width:1.3}
+#hello h2{font-size:22px;line-height:1.3;color:var(--label);margin:10px 0 4px}
+#hello p{margin:0 0 18px}
+#spin{width:28px;height:28px;margin:26px auto;border-radius:50%;border:3px solid var(--fill2);border-top-color:var(--label2);animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(1turn)}}
+iframe{display:block;width:100%;height:400px;border:0;color-scheme:light dark}
+#up{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:2}
+dialog{color:inherit;border:0;padding:0}
+/* 拡大表示:写真を主役に、操作は暗い背景の上に浮かべる */
+#view{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;background:none;color:#fff;overflow:hidden}
+#view[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
+#view::backdrop{background:#000000f0}
+#view img{place-self:center;max-width:100%;max-height:100%;min-height:min(50vh,100%);border-radius:12px;object-fit:contain}
+.stage{display:grid;grid-template-rows:minmax(0,1fr);padding:max(16px,env(safe-area-inset-top)) 72px 8px}
+.info{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 20px;padding:8px 20px calc(18px + env(safe-area-inset-bottom))}
+#vt{margin:0;font-size:15px;line-height:1.4;max-width:44em}
+#vt small{display:block;color:#ffffffb3;font-size:13px}
+#view .round{position:absolute;background:#5a5a5e99;color:#fff;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 0 0 1px #ffffff2e}
+#view .round:hover{background:#77777bcc}
+#vc{top:max(14px,env(safe-area-inset-top));right:14px}#vp{left:14px;top:46%}#vn{right:14px;top:46%}
+/* 設定:シート */
+#dlg{width:min(640px,100vw - 32px);max-height:88vh;border-radius:28px;background:var(--group);box-shadow:0 20px 60px #0005}
+#dlg::backdrop{background:#0006}
+.sheet{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:var(--group);border-bottom:.5px solid var(--sep)}
+.sheet h2{font-size:17px;margin:0}
+.form{padding:16px}
+fieldset{border:0;margin:0 0 18px;padding:4px 16px 14px;background:var(--cell);border-radius:20px}
+label{display:block;font-size:13px;font-weight:600;color:var(--label2);padding-top:12px}
+label input,label textarea{display:block;width:100%;margin-top:4px;border:0;border-radius:12px;padding:10px 12px;background:var(--fill);color:var(--label);font-size:16px;font-weight:400}
+label small{display:block;font-weight:400;margin-top:5px}
+.del{margin-top:12px;color:var(--red)}
+@media(max-width:700px){
+  h1{font-size:28px}.row b{display:none}.top{padding-top:16px}
+  :root{--pad:max(12px,env(safe-area-inset-left))}
+  #go{display:none}
+  .stage{padding-inline:0}#view .round{top:auto;bottom:calc(160px + env(safe-area-inset-bottom))}#view #vc{bottom:auto;top:max(14px,env(safe-area-inset-top))}
+  #view img{border-radius:0}
+  #dlg{width:100vw;max-width:none;max-height:92vh;margin:auto 0 0;border-radius:28px 28px 0 0}
+}
+@media(prefers-reduced-transparency:reduce){.glass{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-contrast:more){.glass,button,.field input{box-shadow:0 0 0 1px var(--label)}.glass{background:var(--solid)}:root{--label2:var(--label)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#spin{animation-duration:3s}}
 </style>
 </head>
 <body>
-<div class="bar">
-  <h1>建築サイト画像検索 <small>第5版</small></h1>
-  <form id="f">
-    <input id="q" type="search" aria-label="検索語" placeholder="検索">
-    <button class="main">検索</button>
+<div class="bar glass">
+  <form id="f" role="search">
+    <div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" aria-label="検索語" placeholder="作品、部位、素材で検索"></div>
+    <button class="main" id="go">検索</button>
   </form>
-  <div class="tools"><button id="g" type="button">Google画像検索で開く</button><a id="cp" target="_blank" rel="noopener">Googleで検索サイトを管理</a><button id="set" type="button">設定</button></div>
+  <button class="round" type="button" popovertarget="more" aria-label="その他" title="その他"><svg style="stroke-width:3.4" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
 </div>
-<div class="filters">
-  <div class="row" id="gr"><b>グループ</b><div class="chips" id="groups"></div></div>
-  <div class="row"><b>サイト</b><div class="chips" id="sites"></div></div>
-  <div class="row"><b>建築家</b><div class="chips" id="people"></div></div>
-  <div class="row"><b>キーワード</b><div class="chips" id="words"></div></div>
+<div id="more" class="glass" popover>
+  <button id="set" type="button">設定…</button>
+  <button id="g" type="button">Google画像検索で開く</button>
+  <a id="cp" class="btn" target="_blank" rel="noopener">Googleで検索サイトを管理</a>
 </div>
-<main><p id="msg" role="status"></p><div id="out"></div></main>
-<button id="up" type="button" hidden>上へ戻る</button>
+<header class="top">
+  <h1>建築サイト画像検索 <small>第6版</small></h1>
+  <div class="scroll" id="gr"><div class="seg" id="groups" role="group" aria-label="グループ"></div></div>
+  <div class="scroll"><div class="seg" id="sites" role="group" aria-label="サイト"></div></div>
+  <div class="scroll"><div class="row"><b>建築家</b><div class="chips" id="people" role="group" aria-label="建築家"></div></div></div>
+  <div class="scroll"><div class="row"><b>キーワード</b><div class="chips" id="words" role="group" aria-label="キーワード"></div></div></div>
+</header>
+<main>
+  <p id="msg" role="status"></p>
+  <div id="hello"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v9H4zM4 18h7v2H4zM14 5h6v5h-6zM14 14h6v6h-6z"/></svg><h2>登録サイトの写真を探す</h2><p>建築家やキーワードを選ぶか、言葉を入れて検索します。</p><button id="browse" type="button">言葉を入れずに眺める</button></div>
+  <div id="out"></div>
+  <div id="spin" role="progressbar" aria-label="読み込み中" hidden></div>
+</main>
+<button id="up" class="round glass" type="button" aria-label="上へ戻る" title="上へ戻る" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 
 <dialog id="view" aria-label="拡大表示">
-  <img id="vi" alt="">
-  <p id="vt"></p>
-  <div class="act"><a id="vl" class="btn main" target="_blank" rel="noopener">元のページを開く</a><button id="vp" type="button">前へ</button><button id="vn" type="button">次へ</button><button id="vc" type="button">閉じる</button></div>
+  <div class="stage"><img id="vi" alt=""></div>
+  <div class="info"><p id="vt"></p><a id="vl" class="btn main" target="_blank" rel="noopener">元のページを開く</a></div>
+  <button id="vp" class="round" type="button" aria-label="前の写真"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="vn" class="round" type="button" aria-label="次の写真"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="vc" class="round" type="button" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </dialog>
 
-<dialog id="dlg">
-  <h2>設定</h2>
-  <div id="eds"></div>
-  <p><button id="add" type="button">グループを追加</button></p>
-  <label>建築家(1行に1人)<textarea id="pe" rows="4"></textarea></label>
-  <div class="act"><button id="save" type="button" class="main">保存</button><button id="cancel" type="button">キャンセル</button></div>
+<dialog id="dlg" aria-labelledby="dt">
+  <div class="sheet"><button id="cancel" type="button">キャンセル</button><h2 id="dt">設定</h2><button id="save" type="button" class="main">保存</button></div>
+  <div class="form">
+    <fieldset><label>建築家(1行に1人)<textarea id="pe" rows="4"></textarea></label></fieldset>
+    <div id="eds"></div>
+    <button id="add" type="button">グループを追加</button>
+  </div>
 </dialog>
 
 <script>
@@ -129,7 +200,6 @@ function draw() {
   // 選択中のグループの検索エンジンの管理画面へ(ID未設定なら一覧へ)
   $('cp').href = 'https://programmablesearchengine.google.com/controlpanel/' + (group().cx ? 'overview?cx=' + encodeURIComponent(group().cx) : 'all');
   $('gr').hidden = conf.groups.length < 2;
-  $('gr').style.display = conf.groups.length < 2 ? 'none' : '';
   conf.groups.forEach((g, i) => chip($('groups'), g.name, i === gi, () => {
     if (i !== gi) switchTo(i);
   }));
@@ -146,9 +216,9 @@ function switchTo(i) {
 function search() {
   const q = $('q').value.trim();
   if (!group().cx) { openGoogle(); return; }
-  if (!ready) { waiting = true; return; }
+  if (!ready) { waiting = true; $('hello').hidden = true; $('spin').hidden = false; return; }
   $('msg').textContent = '';
-  shown = true; frame.hidden = false;
+  shown = true; frame.hidden = false; $('hello').hidden = true;
   // 言葉がなければ「新着」。サイトごとに日付順で出す
   frame.contentWindow.postMessage({ q, site, latest: q ? null : group().sites.filter(x => !site || x[1] === site) }, '*');
 }
@@ -159,7 +229,7 @@ function more() {
 }
 addEventListener('scroll', () => { $('up').hidden = scrollY < 900; more(); }, { passive: true });
 addEventListener('resize', more);
-$('up').onclick = () => scrollTo({ top: 0 });
+$('up').onclick = () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 function openGoogle() {
   const q = $('q').value.trim();
   if (!q) { $('q').focus(); return; }
@@ -170,7 +240,7 @@ function openGoogle() {
 }
 function load() {
   clearTimeout(timer); $('out').replaceChildren(); $('msg').textContent = '';
-  frame = null; ready = waiting = shown = false;
+  frame = null; ready = waiting = shown = false; $('hello').hidden = false; $('spin').hidden = true;
   if (!group().cx) {
     $('msg').textContent = '検索エンジンIDが未設定です。今は「検索」を押すと、登録サイトに絞ったGoogle画像検索が別タブで開きます。IDを「設定」に入れると、このページの中に結果が出ます。';
     return;
@@ -188,7 +258,8 @@ function load() {
   timer = setTimeout(fail, 15000);
 }
 function fail() {
-  if (!ready) $('msg').textContent = 'Googleの検索部品を読み込めませんでした。IDとネット接続、広告ブロックの設定を確認してください。「Google画像検索で開く」はこのまま使えます。';
+  $('spin').hidden = true;
+  if (!ready) $('msg').textContent = 'Googleの検索部品を読み込めませんでした。IDとネット接続、広告ブロックの設定を確認してください。「その他」の「Google画像検索で開く」はこのまま使えます。';
 }
 let items = [], vi = 0;
 function view(i) {
@@ -196,17 +267,26 @@ function view(i) {
   vi = i; const x = items[i], img = $('vi');
   img.onerror = () => { img.onerror = null; img.src = x.thumb; };   // 元画像が読めないときは縮小画像
   img.src = x.src; img.alt = x.title;
-  $('vt').textContent = x.title + ' / ' + x.host; $('vl').href = x.page;
+  const host = document.createElement('small'); host.textContent = x.host;
+  $('vt').replaceChildren(x.title, host); $('vl').href = x.page;
   $('vp').disabled = !i; $('vn').disabled = i === items.length - 1;
   if (!$('view').open) $('view').showModal();
 }
 $('vp').onclick = () => view(vi - 1); $('vn').onclick = () => view(vi + 1); $('vc').onclick = () => $('view').close();
-$('view').onclick = e => { if (e.target === $('view')) $('view').close(); };
+$('view').onclick = e => { if (e.target === $('view') || e.target.className === 'stage') $('view').close(); };
+let tx = null;   // 指で左右に払うと前後の写真へ
+$('view').ontouchstart = e => { tx = e.touches.length === 1 ? e.touches[0].clientX : null; };
+$('view').ontouchend = e => {
+  const d = tx === null ? 0 : e.changedTouches[0].clientX - tx; tx = null;
+  if (Math.abs(d) > 60 && (window.visualViewport?.scale || 1) < 1.05) view(vi + (d < 0 ? 1 : -1));
+};
 $('view').onkeydown = e => { if (e.key === 'ArrowLeft') view(vi - 1); if (e.key === 'ArrowRight') view(vi + 1); };
 addEventListener('message', e => {
   if (!frame || e.source !== frame.contentWindow) return;
   if (e.data === 'ready') { clearTimeout(timer); ready = true; $('msg').textContent = ''; if (waiting) { waiting = false; search(); } }
   if (e.data.height) { frame.style.height = Math.max(200, e.data.height) + 'px'; if (document.documentElement.scrollHeight <= innerHeight) more(); }
+  if (e.data === 'busy') $('spin').hidden = false;
+  if (['got', 'captcha', 'empty'].includes(e.data)) $('spin').hidden = true;
   if (e.data === 'shown') { $('msg').textContent = ''; more(); }
   if (e.data.items) { items = e.data.items; view(e.data.index); }
   if (e.data.site) { site = e.data.site; draw(); search(); scrollTo({ top: 0 }); }
@@ -218,33 +298,39 @@ addEventListener('message', e => {
     $('msg').replaceChildren('短い時間に検索が重なったため、Googleがロボットでないかの確認を求めています。下に確認欄が正しく出ていれば、そこで確認すると続けられます。「サイト所有者のエラー」と出る場合は、数分待ってから検索し直すか、', a, ' から検索してください。');
     scrollTo({ top: 0 });
   }
-  if (e.data === 'empty') $('msg').textContent = 'Googleから結果が返ってきません。少し待ってもう一度検索するか、「Google画像検索で開く」を使ってください。続く場合は広告ブロックや追跡防止の設定を確認してください。';
+  if (e.data === 'empty') $('msg').textContent = 'Googleから結果が返ってきません。少し待ってもう一度検索するか、「その他」の「Google画像検索で開く」を使ってください。続く場合は広告ブロックや追跡防止の設定を確認してください。';
 });
 const FRAME_CSS = `*{box-sizing:border-box}
-body{margin:0;font:14px/1.5 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;color:#161616;overflow:hidden}
-section{margin-bottom:28px}
-h2{font-size:20px;margin:0}
+:root{color-scheme:light dark;--label:light-dark(#000,#fff);--label2:light-dark(#3c3c43c7,#ebebf5b3);--fill:light-dark(#7878801f,#7676803d);--link:light-dark(#0a5fdc,#5cb8ff)}
+body{margin:0;background:light-dark(#fff,#000);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;color:var(--label);overflow:hidden;-webkit-text-size-adjust:100%}
+section{margin-bottom:34px}
+h2{font-size:22px;line-height:1.27;margin:0}
 .grid{display:flex;gap:16px;align-items:flex-start}
 .col{flex:1 1 0;min-width:0}
-.pin{display:block;margin-bottom:18px;color:inherit;text-decoration:none;cursor:zoom-in}
-.pic{position:relative;display:block;border-radius:16px;overflow:hidden;background:#e9e9e9}
-.pic::after{content:"";position:absolute;inset:0;background:#0000;transition:background .15s}
-.pin:hover .pic::after,.pin:focus-visible .pic::after{background:#0003}
+.pin{display:block;margin-bottom:20px;color:inherit;text-decoration:none;cursor:zoom-in;transition:transform .15s;-webkit-tap-highlight-color:transparent}
+.pin:active{transform:scale(.97)}
+.pic{position:relative;display:block;border-radius:18px;overflow:hidden;background:var(--fill)}
+.pic::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 .5px light-dark(#0002,#fff3);transition:background .15s}
+.pin:hover .pic::after{background:#0002}
 .pin img{display:block;width:100%;height:100%;object-fit:cover}
 .pin img.full{position:absolute;inset:0;opacity:0;transition:opacity .25s}
 .pin img.full.on{opacity:1}
-.pin b,.pin small{display:block;padding:0 6px;overflow:hidden;text-overflow:ellipsis}
-.pin b{margin-top:6px;font-size:13px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.pin small{font-size:12px;color:#5f5f5f;white-space:nowrap}
-.pin:focus-visible{outline:3px solid #2b7de9;border-radius:16px}
-.head{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin:0 4px 10px}
-.head a{color:#111;font-weight:600}
-.head p{margin:0;color:#5f5f5f;font-size:13px}
-.next{font:inherit;font-weight:600;display:block;margin:10px auto;padding:10px 18px;border:0;border-radius:24px;background:#efefef;cursor:pointer}
-.end{color:#5c5c5c}
+.pin b,.pin small{display:block;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
+.pin b{margin-top:8px;font-size:13px;font-weight:600;line-height:1.38;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pin small{font-size:12px;color:var(--label2);white-space:nowrap}
+.pin:focus-visible{outline:3px solid var(--link);outline-offset:2px;border-radius:18px}
+.head{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin:0 0 10px}
+.head a{color:var(--link)}
+.head p{margin:0;color:var(--label2);font-size:13px}
+.next{font:inherit;font-weight:600;color:var(--label);display:block;min-height:44px;margin:10px auto;padding:8px 20px;border:0;border-radius:22px;background:var(--fill);cursor:pointer}
+.end{color:var(--label2);text-align:center}
 .gsc-cursor-box{height:0;overflow:hidden;margin:0!important}
-.gsc-control-cse{padding:0!important}
-@media(max-width:600px){.grid{gap:8px}.pin{margin-bottom:12px}}`;
+.gsc-control-cse{padding:0!important;background:none!important;border:0!important}
+.gsc-control-cse .gsc-result-info{color:var(--label2)!important;padding-left:0!important}
+.gsc-above-wrapper-area{border:0!important}
+#recaptcha-wrapper{color:var(--label)}
+@media(max-width:600px){.grid{gap:8px}.pin{margin-bottom:14px}.pic{border-radius:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}`;
 // 枠の中で動く処理。外側の変数は使えない
 function inFrame(cx) {
   let n = 0, timer = 0, busy = false, last = '', cur = null, queue = [], lists = [], cols = 0;
@@ -257,7 +343,7 @@ function inFrame(cx) {
 
   const make = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
   function wait() {
-    busy = true; clearInterval(timer);
+    busy = true; clearInterval(timer); tell('busy');
     let t = 0;
     timer = setInterval(() => {
       // 確認を求められたら止まる(busyのままなので、続きは読まない)。確認が済めば部品が検索をやり直し、show()に進む
@@ -324,7 +410,7 @@ function inFrame(cx) {
   });
   function show(name, results) {
     if (!cur || name !== cur.name) return;
-    clearInterval(timer);
+    clearInterval(timer); tell('got');
     for (const x of results || []) {
       const page = x.contextUrl || x.url, thumb = x.thumbnailImage || x.image;
       if (!thumb || !/^https?:/.test(page) || cur.seen.has(x.image.url)) continue;
@@ -372,7 +458,7 @@ function editor(g) {
   f.innerHTML = `<label>グループ名<input class="n"></label>
 <label>検索エンジンID<input class="c" autocomplete="off"><small>IDのほか、Googleが表示する埋め込みコードや公開URLをそのまま貼っても構いません。</small></label>
 <label>サイト(1行に「名前 | ドメイン | 新着ページのURL」。URLは省略可。最大${MAX_SITES})<textarea class="s" rows="6"></textarea><small>検索対象そのものはGoogleの管理画面で決まります。両方に同じサイトを登録してください。</small></label>
-<button type="button">このグループを削除</button>`;
+<button type="button" class="del">このグループを削除</button>`;
   f.querySelector('.n').value = g.name; f.querySelector('.c').value = g.cx;
   f.querySelector('.s').value = g.sites.map(s => s.join(' | ')).join('\n');
   f.querySelector('button').onclick = () => { if ($('eds').children.length > 1) f.remove(); };
@@ -387,6 +473,7 @@ function siteOf(line) {
   return [p.join(' ').trim() || d, d, ...news];
 }
 $('set').onclick = () => {
+  $('more').hidePopover();
   $('eds').replaceChildren(); conf.groups.forEach(editor);
   $('pe').value = conf.people.join('\n'); $('dlg').showModal();
 };
@@ -402,8 +489,10 @@ $('save').onclick = () => {
   if (!saved) $('msg').textContent = 'このブラウザでは設定を保存できません。';
 };
 
-$('f').onsubmit = e => { e.preventDefault(); search(); };
-$('g').onclick = openGoogle;
+$('f').onsubmit = e => { e.preventDefault(); if (matchMedia('(pointer:coarse)').matches) $('q').blur(); search(); };
+$('g').onclick = () => { $('more').hidePopover(); openGoogle(); };
+$('cp').onclick = () => $('more').hidePopover();
+$('browse').onclick = () => { $('q').value = ''; draw(); search(); };
 $('q').oninput = draw;
 const frameId = new URLSearchParams(location.search).get('frame');
 if (frameId && parent !== window) {
